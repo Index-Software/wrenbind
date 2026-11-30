@@ -1,9 +1,63 @@
 #!/usr/bin/env python3
 import argparse
+import glob
+import os
 import subprocess
 import sys
 
+import clang.cindex
+
 from binding_generator import BindingGenerator, generate_empty_output
+
+
+def _version_key(path: str) -> tuple[int, ...]:
+    suffix = os.path.basename(path).split("libclang.so.", 1)[-1]
+    return tuple(int(p) for p in suffix.split(".") if p.isdigit())
+
+
+def _find_libclang_candidates() -> list[str]:
+    patterns = (
+        "/lib64/libclang.so.*",
+        "/usr/lib64/llvm*/lib*/libclang.so.*",
+        "/usr/lib*/libclang.so.*",
+    )
+    paths: set[str] = set()
+    for pattern in patterns:
+        for path in glob.glob(pattern):
+            if os.path.isfile(path):
+                paths.add(os.path.realpath(path))
+
+    return sorted(paths, key=lambda p: (_version_key(p), p), reverse=True)
+
+
+def _libclang_loads() -> bool:
+    try:
+        clang.cindex.Index.create()
+    except (clang.cindex.LibclangError, AttributeError, OSError):
+        return False
+
+    return True
+
+
+def resolve_libclang() -> None:
+    if _libclang_loads():
+        return
+
+    candidates = _find_libclang_candidates()
+    if not candidates:
+        raise RuntimeError("No libclang library found.")
+
+    for candidate in candidates:
+        clang.cindex.Config.set_library_file(candidate)
+        if _libclang_loads():
+            print(f"[INFO] Using libclang: {candidate}")
+
+            return
+
+    raise RuntimeError(
+        "Python clang bindings do not match any installed libclang. "
+        f"Tried: {', '.join(candidates)}"
+    )
 
 
 def detect_cxx_include_paths() -> list[str]:
@@ -84,6 +138,13 @@ def main() -> None:
     )
 
     args = parser.parse_args()
+
+    if (
+        args.libclang is None
+        and not os.environ.get("LIBCLANG_LIBRARY_FILE")
+        and not os.environ.get("LIBCLANG_LIBRARY_PATH")
+    ):
+        resolve_libclang()
 
     if args.include is None:
         args.include = []
