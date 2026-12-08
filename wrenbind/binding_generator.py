@@ -167,7 +167,7 @@ class BindingGenerator:
         self._scan_wren_scripts(wren_scripts_dir)
 
         self.all_methods: list[Method] = []
-        self._seen_methods: set[tuple[str, str, str]] = set()
+        self._seen_methods: set[tuple[str, str, str, bool]] = set()
         self._singletons: list[Singleton] = []
         self._seen_singletons: set[tuple[str, str]] = set()
         self._seen_classes: set[str] = set()
@@ -314,6 +314,7 @@ class BindingGenerator:
                     info.class_name,
                     cursor.spelling if not info.is_constructor else "ctor",
                     info.signature,
+                    bool(info.singleton),
                 )
                 if method_key in self._seen_methods:
                     continue
@@ -382,6 +383,24 @@ class BindingGenerator:
                 return True
 
         return False
+
+    def _forwarder_name_for(self, m: Method) -> str:
+        if m.forwarder_fn:
+            return m.forwarder_fn
+
+        name = forwarder_name(m)
+        if not m.singleton:
+            return name
+
+        for other in self.all_methods:
+            if (
+                not other.singleton
+                and other.class_name == m.class_name
+                and other.signature == m.signature
+            ):
+                return f"{name}_Static"
+
+        return name
 
     @staticmethod
     def _is_enum(
@@ -593,7 +612,7 @@ class BindingGenerator:
         for m in self.all_methods:
             cpp_class = m.class_name
             singleton = m.singleton
-            func_name = forwarder_name(m)
+            func_name = self._forwarder_name_for(m)
 
             if cpp_class not in self._seen_classes:
                 self._seen_classes.add(cpp_class)
@@ -690,10 +709,7 @@ class BindingGenerator:
         lines.append("BindingEntry_t s_GeneratedBindings[] =")
         lines.append("{")
         for m in self.all_methods:
-            if m.forwarder_fn:
-                fn_ref = m.forwarder_fn
-            else:
-                fn_ref = forwarder_name(m)
+            fn_ref = self._forwarder_name_for(m)
             if m.forwarder_fn and not m.singleton:
                 is_static_str = (
                     "true"
