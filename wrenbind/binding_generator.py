@@ -55,6 +55,7 @@ class Method:
     cxx_expr: Optional[str] = None
     singleton: Optional[str] = None
     forwarder_fn: Optional[str] = None
+    is_static_method: bool = False
 
 
 def parse_annotation(text: str) -> Optional[Annotation]:
@@ -357,6 +358,10 @@ class BindingGenerator:
                     cxx_expr=info.cxx_expr,
                     singleton=info.singleton,
                     forwarder_fn=info.forwarder_fn,
+                    is_static_method=(
+                        cursor.kind == clang.cindex.CursorKind.CXX_METHOD
+                        and cursor.is_static_method()
+                    ),
                 )
                 self.all_methods.append(entry)
 
@@ -379,7 +384,11 @@ class BindingGenerator:
                 return True
 
         for m in self.all_methods:
-            if m.class_name == class_name and m.singleton:
+            if (
+                m.class_name == class_name
+                and m.singleton
+                and not m.singleton.startswith("::")
+            ):
                 return True
 
         return False
@@ -714,6 +723,7 @@ class BindingGenerator:
                 is_static_str = (
                     "true"
                     if self._is_class_static(m.class_name)
+                    or m.is_static_method
                     else "false"
                 )
             else:
