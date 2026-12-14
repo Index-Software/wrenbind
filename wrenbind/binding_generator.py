@@ -12,6 +12,12 @@ from bindtypes import get_builtin_reader, get_builtin_writer, is_builtin, normal
 # 80-character bar for the header block of generated files
 HEADER_BAR = "//===" + "-" * 70 + "===//"
 
+ARG_READ_TYPES = frozenset({
+    "CVector2",
+    "CVector3",
+    "CVector3d",
+})
+
 
 @dataclass
 class Annotation:
@@ -467,6 +473,12 @@ class BindingGenerator:
             svar = self._singleton_var_for(base)
             if svar:
                 return (f"( *{svar})", 0)
+
+            if (
+                base in ARG_READ_TYPES
+                and ntype.strip().startswith("const ")
+            ):
+                return (f"CWrenBindArg<{base}>::Get(pVM, {slot})", 1)
 
             return (
                 f"( *static_cast<{base}*>(HandleToPtr("
