@@ -38,6 +38,7 @@ class Param:
     type_kind: clang.cindex.TypeKind
     type_canonical: str
     type_canonical_kind: Optional[clang.cindex.TypeKind] = None
+    has_default: bool = False
 
 
 @dataclass
@@ -62,6 +63,7 @@ class Method:
     singleton: Optional[str] = None
     forwarder_fn: Optional[str] = None
     is_static_method: bool = False
+    location: str = ""
 
 
 def parse_annotation(text: str) -> Optional[Annotation]:
@@ -147,6 +149,18 @@ def forwarder_name(m: Method) -> str:
     num_params = m.signature.count("_")
 
     return f"WrenBindForward_{m.class_name}_{wren_method}_{num_params}param"
+
+
+def annotation_arity(signature: str) -> Optional[int]:
+    if "(" not in signature:
+        return 0
+
+    if ")" not in signature:
+        return None
+
+    params = signature[signature.index("(") + 1 : signature.rindex(")")]
+
+    return params.count("_")
 
 
 def _strip_qualifiers(ntype: str) -> str:
@@ -238,6 +252,8 @@ class BindingGenerator:
 
             self._visit(tu.cursor)
 
+        self._validate_arities()
+
     def _visit(self, cursor: clang.cindex.Cursor) -> None:
         if cursor.kind in (
             clang.cindex.CursorKind.CXX_METHOD,
@@ -316,6 +332,9 @@ class BindingGenerator:
                                 type_kind=p.type.kind,
                                 type_canonical=canonical,
                                 type_canonical_kind=canonical_kind,
+                                has_default=(
+                                    next(p.get_children(), None) is not None
+                                ),
                             )
                         )
 
@@ -370,6 +389,12 @@ class BindingGenerator:
                         cursor.kind == clang.cindex.CursorKind.CXX_METHOD
                         and cursor.is_static_method()
                     ),
+                    location=(
+                        f"{cursor.location.file.name}:"
+                        f"{cursor.location.line}"
+                        if cursor.location.file
+                        else ""
+                    ),
                 )
                 self.all_methods.append(entry)
 
@@ -378,6 +403,76 @@ class BindingGenerator:
 
         for child in cursor.get_children():
             self._visit(child)
+
+    def _slot_count(self, p: Param) -> int:
+        return self._dispatch_read(
+            normalize_type(p.type),
+            p.type,
+            p.type_kind,
+            p.type_canonical,
+            p.type_canonical_kind,
+            0,
+        )[1]
+
+    @staticmethod
+    def _is_out_param(p: Param) -> bool:
+        if p.type_kind not in (
+            clang.cindex.TypeKind.LVALUEREFERENCE,
+            clang.cindex.TypeKind.RVALUEREFERENCE,
+        ):
+            return False
+
+        return not " ".join(p.type.split()).startswith("const ")
+
+    def _wren_arg_range(self, m: Method) -> tuple[int, int]:
+        visible = [p for p in m.params if self._slot_count(p) > 0]
+        required = 0
+        for p in visible:
+            if p.has_default:
+                break
+
+            required += 1
+
+        if m.forwarder_fn:
+            trailing_out = 0
+            for p in reversed(m.params):
+                if not self._is_out_param(p):
+                    break
+
+                if self._slot_count(p) > 0:
+                    trailing_out += 1
+
+            required = max(0, required - trailing_out)
+
+        return (required, len(visible))
+
+    def _validate_arities(self) -> None:
+        for m in self.all_methods:
+            arity = annotation_arity(m.signature)
+            required, visible_total = self._wren_arg_range(m)
+            if arity is not None and required <= arity <= visible_total:
+                continue
+
+            location = m.location if m.location else "unknown location"
+            if arity is None:
+                detail = "malformed signature (missing ')')"
+            else:
+                detail = (
+                    f"annotation declares {arity} argument(s), "
+                    f"expected {required}..{visible_total} "
+                    f"({len(m.params)} C++ parameter(s), "
+                    f"{len(m.params) - visible_total} not read from Wren)"
+                )
+
+            if m.forwarder_fn:
+                detail += f" (forwarder {m.forwarder_fn})"
+
+            print(
+                f'Error: binding arity mismatch for {m.class_name}.'
+                f'{m.method_name} "{m.signature}" at {location}: {detail}',
+                file=sys.stderr,
+            )
+            sys.exit(1)
 
     def _singleton_var_for(self, base_type: str) -> Optional[str]:
         for s in self._singletons:
