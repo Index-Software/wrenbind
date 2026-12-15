@@ -947,6 +947,12 @@ class BindingGenerator:
         lines.append("")
         lines.append("\treturn methods;")
         lines.append("}")
+        lines.append("")
+        lines.append("void WrenBindClearSingletons()")
+        lines.append("{")
+        for s in self._singletons:
+            lines.append(f"\t{s.var} = WB_NULL;")
+        lines.append("}")
 
         with open(output_file, "w") as f:
             f.write("\n".join(lines))
@@ -978,6 +984,8 @@ class BindingGenerator:
         hdr_lines.append("")
         for s in self._singletons:
             hdr_lines.append(f"class {s.type};")
+        hdr_lines.append("")
+        hdr_lines.append("void WrenBindClearSingletons();")
         hdr_lines.append("")
         hdr_lines.append("#endif // WREN_BIND_GENERATED_H")
         with open(header_output_file, "w") as f:
