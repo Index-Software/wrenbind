@@ -16,7 +16,7 @@ Handle_t GetForeign(WrenVM* pVM, int slot)
 	void* pData = wrenGetSlotForeign(pVM, slot);
 	if (!pData)
 	{
-		return WB_NULL;
+		return static_cast<Handle_t>(0);
 	}
 
 	return *static_cast<Handle_t*>(pData);
