@@ -44,6 +44,7 @@ public:
 
 		return pHandle;
 	}
+
 private:
 	CWrenHandle(const CWrenHandle&);
 	CWrenHandle& operator=(const CWrenHandle&);

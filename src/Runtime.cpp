@@ -36,24 +36,24 @@ static void s_ErrorFn(
 {
 	switch (type)
 	{
-	case WREN_ERROR_COMPILE:
-		Error("[CWrenBind] Compile error in %s line %d: %s\n",
-			pModule ? pModule : "?",
-			line,
-			pMessage);
+		case WREN_ERROR_COMPILE:
+			Error("[CWrenBind] Compile error in %s line %d: %s\n",
+				pModule ? pModule : "?",
+				line,
+				pMessage);
 
-		break;
-	case WREN_ERROR_RUNTIME:
-		Error("[CWrenBind] Runtime error: %s\n", pMessage);
+			break;
+		case WREN_ERROR_RUNTIME:
+			Error("[CWrenBind] Runtime error: %s\n", pMessage);
 
-		break;
-	case WREN_ERROR_STACK_TRACE:
-		Error("[CWrenBind] Stack trace %s line %d: %s\n",
-			pModule ? pModule : "?",
-			line,
-			pMessage);
+			break;
+		case WREN_ERROR_STACK_TRACE:
+			Error("[CWrenBind] Stack trace %s line %d: %s\n",
+				pModule ? pModule : "?",
+				line,
+				pMessage);
 
-		break;
+			break;
 	}
 }
 

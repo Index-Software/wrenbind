@@ -12,6 +12,7 @@ from binding_generator import BindingGenerator, generate_empty_output
 
 def _version_key(path: str) -> tuple[int, ...]:
     suffix = os.path.basename(path).split("libclang.so.", 1)[-1]
+
     return tuple(int(p) for p in suffix.split(".") if p.isdigit())
 
 
@@ -77,9 +78,12 @@ def detect_cxx_include_paths() -> list[str]:
     for line in result.stderr.split("\n"):
         if line.startswith("#include <...> search starts here"):
             capture = True
+
             continue
+
         if line.startswith("End of search list"):
             break
+
         if capture:
             path = line.strip()
             if path:

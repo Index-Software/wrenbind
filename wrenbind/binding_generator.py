@@ -185,6 +185,7 @@ class BindingGenerator:
     def _scan_wren_scripts(self, scripts_root: Optional[str]) -> None:
         if not scripts_root or not os.path.isdir(scripts_root):
             return
+
         print(f"Scanning Wren scripts in {scripts_root}...")
         pattern = os.path.join(scripts_root, "**", "*.wren")
         for fpath in glob.iglob(pattern, recursive=True):
@@ -294,6 +295,7 @@ class BindingGenerator:
                                 f"CWrenBindSingleton<"
                                 f"{info.class_name}>::s_pInstance"
                             )
+
                             break
 
                 params: list[Param] = []
@@ -442,6 +444,7 @@ class BindingGenerator:
                 if type_kind == clang.cindex.TypeKind.ELABORATED
                 else type_spelling
             )
+
             return (
                 f"static_cast<{cast_type}>(static_cast<int32>("
                 f"wrenGetSlotDouble(pVM, {slot})))",
@@ -517,6 +520,7 @@ class BindingGenerator:
 
         if type_kind == clang.cindex.TypeKind.POINTER:
             storage = " ".join(ntype.replace(">>", "> >").split())
+
             return (
                 f"{storage} pRet = {expr}; "
                  f"if (pRet) wrenSetSlotDouble(pVM, 0, "
@@ -563,29 +567,29 @@ class BindingGenerator:
         lines.append("//")
         lines.append(HEADER_BAR)
         lines.append("")
-        lines.append('#include "Runtime.h"')
-        lines.append('#include "Handle.h"')
-        lines.append('#include "Arg.h"')
-        lines.append('#include "Alloc.h"')
-        lines.append('#include "Class.h"')
-        lines.append('#include <new>')
-        lines.append('#include <string.h>')
+        lines.append("#include \"Runtime.h\"")
+        lines.append("#include \"Handle.h\"")
+        lines.append("#include \"Arg.h\"")
+        lines.append("#include \"Alloc.h\"")
+        lines.append("#include \"Class.h\"")
+        lines.append("#include <new>")
+        lines.append("#include <string.h>")
 
         for inc in (force_includes or []):
-            lines.append(f'#include "{inc}"')
+            lines.append(f"#include \"{inc}\"")
 
         seen_inc: set[str] = set()
         for s in self._singletons:
             inc = self._best_include_path(s.file)
             if inc and inc not in seen_inc:
                 seen_inc.add(inc)
-                lines.append(f'#include "{inc}"')
+                lines.append(f"#include \"{inc}\"")
 
         for f in self._input_files:
             rel = self._best_include_path(f)
             if rel and rel not in seen_inc:
                 seen_inc.add(rel)
-                lines.append(f'#include "{rel}"')
+                lines.append(f"#include \"{rel}\"")
 
         fwd_funcs: list[str] = []
         seen_fwd: set[str] = set()
@@ -602,7 +606,7 @@ class BindingGenerator:
         if not self.all_methods:
             lines.append(
                 "BindingEntry_t s_GeneratedBindings[] = "
-                '{ {"", "", WB_NULL, false} };',
+                "{ {\"\", \"\", WB_NULL, false} };",
             )
             lines.append("const int s_NumGeneratedBindings = 0;")
             lines.append(
@@ -703,7 +707,7 @@ class BindingGenerator:
 
             if return_writer is None:
                 lines.append("{")
-                lines.append(f"\t(void)pVM;")
+                lines.append("\t(void)pVM;")
                 lines.append(f"\t{call_expr};")
                 lines.append("}")
             else:
@@ -741,8 +745,8 @@ class BindingGenerator:
             else:
                 is_static_str = "true" if m.singleton else "false"
             lines.append(
-                f'\tBIND("{m.class_name}", "{m.signature}", '
-                f'{fn_ref}, {is_static_str}),',
+                f"\tBIND(\"{m.class_name}\", \"{m.signature}\", "
+                f"{fn_ref}, {is_static_str}),",
             )
         lines.append("};")
         lines.append("")
@@ -784,8 +788,8 @@ class BindingGenerator:
                     lines.append(f"static void s_Fini_{cls}(void* pData)")
                     lines.append("{")
                     lines.append(
-                        f"\tHandle_t* pHandle = "
-                        f"static_cast<Handle_t*>(pData);",
+                        "\tHandle_t* pHandle = "
+                        "static_cast<Handle_t*>(pData);",
                     )
                     lines.append("\t(void)pHandle;")
                     lines.append("}")
@@ -803,8 +807,8 @@ class BindingGenerator:
 
         for cls in instance_classes:
             lines.append(
-                f'static CWrenBindClass s_Class_{cls}('
-                f'"{self._foreign_class_map[cls]}", "{cls}");',
+                f"static CWrenBindClass s_Class_{cls}("
+                f"\"{self._foreign_class_map[cls]}\", \"{cls}\");",
             )
         lines.append("")
         lines.append("CWrenBindClass* const CWrenBind::s_GeneratedClasses[] =")
@@ -838,7 +842,7 @@ class BindingGenerator:
         lines.append("\t(void)pVM; (void)pModule;")
         lines.append("\tWrenForeignClassMethods methods = { 0, 0 };")
         for cls in sorted(foreign_classes):
-            lines.append(f'\tif (strcmp(pClassName, "{cls}") == 0)')
+            lines.append(f"\tif (strcmp(pClassName, \"{cls}\") == 0)")
             lines.append("\t{")
             lines.append(f"\t\tmethods.allocate = s_Alloc_{cls};")
             lines.append(f"\t\tmethods.finalize = s_Fini_{cls};")
@@ -870,9 +874,9 @@ class BindingGenerator:
         hdr_lines.append("#pragma once")
         hdr_lines.append("")
         hdr_lines.append("#ifdef __cplusplus")
-        hdr_lines.append('extern "C" {')
+        hdr_lines.append("extern \"C\" {")
         hdr_lines.append("#endif // __cplusplus")
-        hdr_lines.append('#include "wren.h"')
+        hdr_lines.append("#include \"wren.h\"")
         hdr_lines.append("#ifdef __cplusplus")
         hdr_lines.append("}")
         hdr_lines.append("#endif // __cplusplus")
@@ -900,7 +904,7 @@ def generate_empty_output(output_file: str) -> None:
         f.write("\n")
         f.write(
             "BindingEntry_t s_GeneratedBindings[] = "
-            '{ {"", "", WB_NULL, false} };\n',
+            "{ {\"\", \"\", WB_NULL, false} };\n",
         )
         f.write("const int s_NumGeneratedBindings = 0;\n")
         f.write(

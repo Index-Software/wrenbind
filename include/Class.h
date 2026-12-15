@@ -30,6 +30,7 @@ public:
 	{
 		return m_pClassName;
 	}
+
 private:
 	CWrenBindClass(const CWrenBindClass&);
 	CWrenBindClass& operator=(const CWrenBindClass&);

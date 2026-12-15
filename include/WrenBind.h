@@ -52,7 +52,7 @@ T* CWrenBindSingleton<T>::s_pInstance = WB_NULL;
 #define WREN_SINGLETON_DECL() \
 	__attribute__((annotate("wren:g"))) void __wren_singleton();
 #define WREN_BIND_FWD(sig, fn) __attribute__((annotate("wren:f:" sig ":" fn)))
-#else // !(WREN_BIND_CODEGEN && __GNUC__)
+#else // WREN_BIND_CODEGEN && __GNUC__
 #define WREN_BIND(sig)
 #define WREN_BIND_SINGLETON(sig, var)
 #define WREN_BIND_STATIC(sig)
