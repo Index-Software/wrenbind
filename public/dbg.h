@@ -6,8 +6,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef DBG_H
-#define DBG_H
+#ifndef WB_DBG_H
+#define WB_DBG_H
 
 #pragma once
 
@@ -71,4 +71,4 @@
 #define IsValidPtr(p) ((p) != GCMGL_NULL)
 #define ValidatePtr(p) AssertMsg(IsValidPtr(p), "Invalid pointer: " #p)
 
-#endif // DBG_H
+#endif // WB_DBG_H
