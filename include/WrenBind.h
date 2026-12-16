@@ -17,29 +17,31 @@ template<typename T>
 class CWrenBindSingleton
 {
 public:
-	CWrenBindSingleton()
-	{
-		s_pInstance = static_cast<T*>(this);
-	}
-
 	~CWrenBindSingleton()
 	{
-		if (s_pInstance == static_cast<T*>(this))
+		if (s_pSelfAddr == static_cast<void*>(this))
 		{
 			s_pInstance = WB_NULL;
+			s_pSelfAddr = WB_NULL;
 		}
 	}
-
-	static T* s_pInstance;
 
 	static void Set(T* pInstance)
 	{
 		s_pInstance = pInstance;
+		s_pSelfAddr = static_cast<void*>(pInstance);
 	}
+
+	static T* s_pInstance;
+private:
+	static void* s_pSelfAddr;
 };
 
 template<typename T>
 T* CWrenBindSingleton<T>::s_pInstance = WB_NULL;
+
+template<typename T>
+void* CWrenBindSingleton<T>::s_pSelfAddr = WB_NULL;
 
 #if defined(WREN_BIND_CODEGEN) && defined(__GNUC__)
 #define WREN_BIND(sig) __attribute__((annotate("wren:i:" sig)))
